@@ -4,27 +4,11 @@ import polars as pl
 from cofy.modules.directive import BoundarySource
 from cofy.modules.timeseries import ISODuration, NumericSource, Timeseries
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from db.schema import history_table, seuils_api_meteo_table
+from db.source import BaseDBSource
 
 DEFAULT_RESOLUTION = dt.timedelta(minutes=15)
-
-
-class BaseDBSource:
-    def __init__(self, db_url: str, **kwargs):
-        super().__init__(**kwargs)
-        self._engine: AsyncEngine = create_async_engine(db_url)
-
-    @staticmethod
-    def _to_epoch_seconds(value: dt.datetime) -> int:
-        if value.tzinfo is None:
-            value = value.replace(tzinfo=dt.UTC)
-        return int(value.astimezone(dt.UTC).timestamp())
-
-    @property
-    def supported_resolutions(self) -> list:
-        return ["PT1M", "PT5M", "PT15M", "PT30M", "PT1H", "PT6H", "P1D"]
 
 
 class SignalDBSource(BaseDBSource, NumericSource):
@@ -57,44 +41,12 @@ class SignalDBSource(BaseDBSource, NumericSource):
             rows = [(int(clock), float(value)) for clock, value in result.all()]
 
         frame = self._build_frame(rows)
-        frame = self._resample_frame(frame, resolution)
+        frame = self._resample_frame(frame, resolution, DEFAULT_RESOLUTION)
 
         # We filter the frame again to ensure we only return data points within the requested start and end range after resampling.
         frame = frame.filter((pl.col("timestamp") >= start) & (pl.col("timestamp") < end))
 
         return Timeseries(frame=frame)
-
-    @staticmethod
-    def _build_frame(rows: list[tuple[int, float]]) -> pl.DataFrame:
-        schema = {
-            "timestamp": pl.Datetime(time_zone="UTC"),
-            "value": pl.Float64,
-        }
-
-        if not rows:
-            return pl.DataFrame(schema=schema)
-
-        timestamps = [dt.datetime.fromtimestamp(clock, tz=dt.UTC) for clock, _ in rows]
-        values = [float(value) for _, value in rows]
-        return pl.DataFrame(
-            {
-                "timestamp": timestamps,
-                "value": values,
-            },
-            schema=schema,
-        )
-
-    @staticmethod
-    def _resample_frame(frame: pl.DataFrame, resolution: ISODuration) -> pl.DataFrame:
-        if frame.is_empty() or resolution == DEFAULT_RESOLUTION:
-            return frame
-        if not isinstance(resolution, dt.timedelta):
-            raise ValueError(f"Resolution {resolution} is not supported.")
-
-        if resolution < DEFAULT_RESOLUTION:
-            return frame.upsample("timestamp", every=resolution).fill_null(strategy="forward")
-        else:
-            return frame.group_by_dynamic("timestamp", every=resolution).agg(pl.col("value").mean())
 
 
 class BoundaryDBSource(BaseDBSource, BoundarySource):

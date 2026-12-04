@@ -18,6 +18,32 @@ COHORTS = [
     ("ACC_2", 42924, 0.75),  # smaller community, less solar capacity
 ]
 
+# Pre-computed simultaneity fraction, one value per week (P7D).
+# Only seeded when SIMULTANEITY_ITEMID is set, matching main.py's module registration.
+RATIO_RESOLUTION = dt.timedelta(days=7)
+
+
+def generate_ratio_rows(start: dt.datetime, end: dt.datetime, itemid: int) -> list[dict]:
+    """Simultaneity fraction (0-1) at one data point per week."""
+    rows = []
+    t = start
+    week = 0
+    while t < end:
+        # Simultaneity grows with community size; keep it in a realistic 0.15–0.35 band
+        # with a gentle deterministic drift from week to week.
+        fraction = 0.25 + 0.06 * math.sin(week / 3.0) + 0.03 * math.sin(week * 1.7 + 1.0)
+        rows.append(
+            {
+                "itemid": itemid,
+                "clock": int(t.timestamp()),
+                "value": round(fraction, 6),
+                "ns": 0,
+            }
+        )
+        t += RATIO_RESOLUTION
+        week += 1
+    return rows
+
 
 def _duck_curve(hour: float, day_of_year: int, solar_scale: float = 1.0) -> float:
     """Net community power (W) at a given hour-of-day using a simplified duck curve.
@@ -98,15 +124,20 @@ async def seed() -> None:
         row for cohort_id, itemid, solar_scale in COHORTS for row in generate_boundary_rows(start, cohort_id)
     ]
 
+    simultaneity_itemid = os.environ.get("SIMULTANEITY_ITEMID")
+    ratio_rows = generate_ratio_rows(start, end, int(simultaneity_itemid)) if simultaneity_itemid else []
+
     engine = create_async_engine(db_url)
     async with engine.begin() as connection:
         await connection.execute(text("CREATE SCHEMA IF NOT EXISTS bdd_coordination_schema"))
         await connection.run_sync(metadata.drop_all)
         await connection.run_sync(metadata.create_all)
-        await connection.execute(history_table.insert(), history_rows)
+        await connection.execute(history_table.insert(), history_rows + ratio_rows)
         await connection.execute(seuils_api_meteo_table.insert(), boundary_rows)
 
     print(f"Seeded {len(history_rows)} rows into history ({start.date()} – {end.date()}).")
+    if ratio_rows:
+        print(f"Seeded {len(ratio_rows)} weekly ratio rows for itemid {simultaneity_itemid}.")
     print(f"Seeded {len(boundary_rows)} rows into seuils_api_meteo.")
 
 

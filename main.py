@@ -15,8 +15,10 @@ from os import environ
 
 from cofy.api import CofyAPI, TokenAuth, TokenInfo
 from cofy.modules.directive import DirectiveModule, DynamicBoundaryDirectiveSource
+from cofy.modules.timeseries import TimeseriesModule
 
 from directive.dbsource import BoundaryDBSource, SignalDBSource
+from simultaneity.dbsource import SimultaneityDBSource
 
 # ---------------------------------------------------------------------------
 # App
@@ -55,6 +57,22 @@ for name, id in forecasts.items():
             description=f"Directive for community {name}",
             default_args={
                 "resolution": "PT15M",
+            },
+        )
+    )
+
+simultaneity_itemid = environ.get("SIMULTANEITY_ITEMID")
+if simultaneity_itemid:
+    cofy.register_module(
+        TimeseriesModule(
+            source=SimultaneityDBSource(
+                db_url=environ.get("DB_URL", "postgresql+asyncpg://cofy:cofy@localhost:5432/epv"),
+                itemid=int(simultaneity_itemid),
+            ),
+            name="simultaneity",
+            description="Pre-computed simultaneity fraction",
+            default_args={
+                "resolution": "P7D",
             },
         )
     )
