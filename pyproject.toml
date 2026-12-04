@@ -12,13 +12,15 @@ dependencies = [
     # Add the extras you need: [tariff], [production]
     # e.g. "cofy-api[tariff,production]>=0.2.0"
     "asyncpg",
-    "cofy-api[directive]>=0.6.6",
+    "cofy-api[directive]>=0.11.0",
     "polars",
     "sqlalchemy",
+    "uvicorn",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx2",
     "poethepoet",
     "ruff>=0.16.1",
     "ty>=0.0.69",
@@ -40,7 +42,7 @@ envfile = ".env"
 [tool.poe.tasks.db-reset]
 sequence = ["db-down", "db-up", "db-seed"]
 [tool.poe.tasks.dev]
-cmd = "fastapi dev main.py"
+cmd = "uvicorn main:cofy --reload"
 envfile = ".env"
 [tool.poe.tasks.prod]
 shell = """

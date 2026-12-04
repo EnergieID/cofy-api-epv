@@ -13,19 +13,21 @@ Quick start:
 import json
 from os import environ
 
-from cofy import CofyAPI
-from cofy.api import token_verifier
+from cofy.api import CofyAPI, TokenAuth, TokenInfo
 from cofy.modules.directive import DirectiveModule, DynamicBoundaryDirectiveSource
-from fastapi import Depends
 
 from directive.dbsource import BoundaryDBSource, SignalDBSource
 
 # ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------
-# token_verifier protects all module endpoints with a simple bearer token.
-# Map each token to a dict with at least a "name" key.
-cofy = CofyAPI(dependencies=[Depends(token_verifier({environ.get("ENERGY_ID_COFY_API_TOKEN"): {"name": "EnergyID"}}))])
+# TokenAuth protects all module endpoints with simple bearer tokens.
+# Each token gets a name, which shows up in logs and API responses.
+api_token = environ.get("ENERGY_ID_COFY_API_TOKEN")
+if not api_token:
+    raise RuntimeError("ENERGY_ID_COFY_API_TOKEN is not set")
+
+cofy = CofyAPI(auth=TokenAuth(tokens=[TokenInfo(name="EnergyID", key=api_token)]))
 
 # ---------------------------------------------------------------------------
 # Modules – uncomment / add the ones you need

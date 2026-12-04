@@ -1,7 +1,8 @@
 import datetime as dt
 
 import polars as pl
-from cofy.modules.timeseries import ISODuration, Timeseries, TimeseriesSource
+from cofy.modules.directive import BoundarySource
+from cofy.modules.timeseries import ISODuration, NumericSource, Timeseries
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -10,9 +11,9 @@ from db.schema import history_table, seuils_api_meteo_table
 DEFAULT_RESOLUTION = dt.timedelta(minutes=15)
 
 
-class BaseDBSource(TimeseriesSource):
-    def __init__(self, db_url: str):
-        super().__init__()
+class BaseDBSource:
+    def __init__(self, db_url: str, **kwargs):
+        super().__init__(**kwargs)
         self._engine: AsyncEngine = create_async_engine(db_url)
 
     @staticmethod
@@ -26,12 +27,12 @@ class BaseDBSource(TimeseriesSource):
         return ["PT1M", "PT5M", "PT15M", "PT30M", "PT1H", "PT6H", "P1D"]
 
 
-class SignalDBSource(BaseDBSource):
+class SignalDBSource(BaseDBSource, NumericSource):
     def __init__(self, db_url: str, itemid: int = 42923):
         super().__init__(db_url)
         self.itemid = itemid
 
-    async def fetch_timeseries(
+    async def _fetch_timeseries(
         self,
         start: dt.datetime,
         end: dt.datetime,
@@ -96,7 +97,7 @@ class SignalDBSource(BaseDBSource):
             return frame.group_by_dynamic("timestamp", every=resolution).agg(pl.col("value").mean())
 
 
-class BoundaryDBSource(BaseDBSource):
+class BoundaryDBSource(BaseDBSource, BoundarySource):
     """A TimeseriesSource that fetches per-cohort boundary thresholds from the
     seuils_api_meteo table and expands them into a timeseries at the requested
     resolution by repeating (forward-filling) each set of boundaries until the
@@ -106,7 +107,7 @@ class BoundaryDBSource(BaseDBSource):
         super().__init__(db_url)
         self.cohort_id = cohort_id
 
-    async def fetch_timeseries(
+    async def _fetch_timeseries(
         self,
         start: dt.datetime,
         end: dt.datetime,
