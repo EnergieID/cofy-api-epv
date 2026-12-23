@@ -15,16 +15,13 @@ MIN_LOOKBACK = dt.timedelta(days=7)
 
 
 class SimultaneityDBSource(BaseDBSource, RatioSource):
-    """Serves the pre-computed simultaneity fraction from the history table, filtered by itemid.
+    """Serves the pre-computed simultaneity percentage from the history table, filtered by itemid.
 
-    The values are computed upstream and stored as a fraction, at whatever period their
+    The values are computed upstream and stored as a percentage, at whatever period their
     producer chose (weekly in practice). Requests are answered at the requested resolution
     by resampling under the declared `mean` aggregation: at a finer resolution each value
     repeats forward, at a coarser one the values in a bucket average.
     """
-
-    # The stored values are a fraction (0-1), not a percentage.
-    unit = None
 
     def __init__(self, db_url: str, itemid: int):
         super().__init__(db_url)
@@ -39,7 +36,7 @@ class SimultaneityDBSource(BaseDBSource, RatioSource):
         return [
             TimeseriesColumn(
                 name="value",
-                description="The simultaneity fraction.",
+                description="The simultaneity, as a percentage (0-100).",
                 unit=self.unit,
                 aggregation=self.aggregation,
             )

@@ -70,7 +70,7 @@ if simultaneity_itemid:
                 itemid=int(simultaneity_itemid),
             ),
             name="simultaneity",
-            description="Pre-computed simultaneity fraction",
+            description="Pre-computed simultaneity percentage",
             default_args={
                 "resolution": "P7D",
             },
