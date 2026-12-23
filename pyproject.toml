@@ -15,7 +15,7 @@ dependencies = [
     "cofy-api[directive]>=0.11.0",
     "polars",
     "sqlalchemy[asyncio]",
-    "uvicorn",
+    "uvicorn[standard]",
 ]
 
 [dependency-groups]
