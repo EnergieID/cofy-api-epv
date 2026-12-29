@@ -2,6 +2,8 @@
 
 This is the [EPV](https://www.enr-citoyennes.fr/) specific instance of the [cofy-api](https://github.com/EnergieID/cofy-api) — the open-source modular framework by [EnergyID](https://www.energieid.be/) for ingesting, standardising, and serving energy-related data.
 
+This code is developped and used in the SmartCORE project, with support from the EU Interreg NWE program.
+
 ## Quick start
 
 ### Prerequisites
